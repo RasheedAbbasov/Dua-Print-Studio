@@ -147,23 +147,21 @@ export function PrintCard({ dua, settings }: PrintCardProps) {
       : 'font-arabic-amiri';
 
   // Responsive typography tailored specifically to physical US Letter dimensions
-  const baseArabicPx = is4Up ? 22 : is2Up ? 30 : 44;
+  const baseArabicPx = is4Up ? 22 : is2Up ? 32 : 52;
   const arabicLen = dua.arabic.length;
   const lenFactor =
     arabicLen > 280 ? 0.56 : arabicLen > 180 ? 0.68 : arabicLen > 110 ? 0.8 : arabicLen > 60 ? 0.92 : 1;
   const arabicSizePx = Math.round(baseArabicPx * lenFactor * settings.arabicScale);
 
-  const translitPx = is4Up ? 9.5 : is2Up ? 12.5 : 16;
-  const englishPx = is4Up ? 11 : is2Up ? 14.5 : 19;
-  const titlePx = is4Up ? 11 : is2Up ? 14 : 18;
-  const metaPx = is4Up ? 8.5 : is2Up ? 10.5 : 12.5;
+  const translitPx = is4Up ? 10 : is2Up ? 13 : 18;
+  const englishPx = is4Up ? 11.5 : is2Up ? 15.5 : 22;
+  const titlePx = is4Up ? 11.5 : is2Up ? 15 : 21;
+  const metaPx = is4Up ? 8.5 : is2Up ? 11 : 13.5;
 
   const qrUrl = dua.quranRef
     ? `https://quran.com/${dua.quranRef.surah}/${dua.quranRef.startAyah}`
     : null;
   const showQr = Boolean(settings.showQrCode && qrUrl);
-  const showWorksheet =
-    is1Up && settings.orientation === 'portrait' && settings.worksheetMode !== 'none';
 
   const outerStyle: React.CSSProperties =
     settings.template === 'gold-frame'
@@ -192,7 +190,7 @@ export function PrintCard({ dua, settings }: PrintCardProps) {
     <article
       style={outerStyle}
       className={`relative w-full h-full flex flex-col justify-between box-border overflow-hidden ${
-        is4Up ? 'p-3.5 rounded-lg' : is2Up ? 'p-5 rounded-xl' : 'p-9 rounded-2xl'
+        is4Up ? 'p-3.5 rounded-lg' : is2Up ? 'p-6 rounded-xl' : is1Up ? 'p-10 rounded-2xl' : ''
       }`}
     >
       {/* Template corner ornaments */}
@@ -302,42 +300,6 @@ export function PrintCard({ dua, settings }: PrintCardProps) {
         >
           &ldquo;{dua.translation}&rdquo;
         </p>
-
-        {/* Optional Kids Worksheet Area (1-up portrait only) */}
-        {showWorksheet && settings.worksheetMode === 'draw' && (
-          <div
-            style={{ borderColor: palette.accent }}
-            className="w-full mt-4 rounded-xl border-2 border-dashed flex flex-col items-start p-3 min-h-[2.3in] bg-white"
-          >
-            <span
-              style={{ color: palette.muted }}
-              className="text-xs font-semibold uppercase tracking-wider"
-            >
-              Draw what this dua means to you:
-            </span>
-          </div>
-        )}
-
-        {showWorksheet && settings.worksheetMode === 'practice' && (
-          <div
-            style={{ borderColor: palette.accent }}
-            className="w-full mt-4 rounded-xl border border-dashed p-4 bg-white text-left space-y-5"
-          >
-            <span
-              style={{ color: palette.muted }}
-              className="text-xs font-semibold uppercase tracking-wider block"
-            >
-              Practice writing the dua or its meaning:
-            </span>
-            {[0, 1, 2, 3].map((row) => (
-              <div
-                key={row}
-                style={{ borderColor: '#B8C0BC' }}
-                className="border-b border-dashed h-7"
-              />
-            ))}
-          </div>
-        )}
       </div>
 
       {/* Footer: Source, Optional School Footer, Optional Quran.com Audio QR */}

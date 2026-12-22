@@ -18,7 +18,6 @@ import type {
   PrintSettings,
   PrintTemplate,
   SheetLayout,
-  WorksheetMode,
 } from '../../shared/types';
 
 const PREFS_KEY = 'dua_print_studio_prefs_v1';
@@ -36,7 +35,6 @@ const DEFAULT_SETTINGS: PrintSettings = {
   showTitle: true,
   showStudentNameLine: false,
   showQrCode: true,
-  worksheetMode: 'none',
   schoolFooter: '',
 };
 
@@ -130,6 +128,9 @@ export function PrintDesigner({ dua, isSaved, onSave, onBack }: PrintDesignerPro
       pixelRatio: 3,
       cacheBust: true,
       backgroundColor: '#FFFFFF',
+      style: {
+        transform: 'none',
+      },
     });
   }
 
@@ -295,7 +296,7 @@ export function PrintDesigner({ dua, isSaved, onSave, onBack }: PrintDesignerPro
         </div>
       )}
 
-      <div className="grid xl:grid-cols-12 gap-6 items-start">
+      <div className="print-designer-grid grid xl:grid-cols-12 gap-6 items-start">
         {/* Controls Sidebar */}
         <div className="no-print xl:col-span-4 bg-white rounded-2xl border border-[#E7DFD1] p-5 shadow-sm space-y-5">
           {/* Template */}
@@ -453,37 +454,6 @@ export function PrintDesigner({ dua, isSaved, onSave, onBack }: PrintDesignerPro
               className="w-full accent-[#1F5A4A]"
             />
           </div>
-
-          {/* Kids Worksheet Mode (when 1-up portrait) */}
-          {settings.layout === '1-up' && settings.orientation === 'portrait' && (
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#6B7670] mb-2">
-                Kids Worksheet Area
-              </label>
-              <div className="grid grid-cols-3 gap-2">
-                {(
-                  [
-                    { id: 'none', label: 'None' },
-                    { id: 'draw', label: 'Draw Box' },
-                    { id: 'practice', label: 'Lines' },
-                  ] as Array<{ id: WorksheetMode; label: string }>
-                ).map((w) => (
-                  <button
-                    key={w.id}
-                    type="button"
-                    onClick={() => update('worksheetMode', w.id)}
-                    className={`px-2 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer ${
-                      settings.worksheetMode === w.id
-                        ? 'bg-[#EFE9DD] text-[#1E2421] border-[#C8BBA4]'
-                        : 'bg-white text-[#6B7670] border-[#E7DFD1]'
-                    }`}
-                  >
-                    {w.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
 
           {/* Checkboxes */}
           <div className="space-y-2 text-sm text-[#2A332E]">

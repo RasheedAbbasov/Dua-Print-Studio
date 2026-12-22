@@ -135,7 +135,6 @@ export type AccentTheme = 'emerald' | 'navy' | 'plum' | 'terracotta' | 'slate';
 export type SheetLayout = '1-up' | '2-up' | '4-up';
 export type SheetOrientation = 'portrait' | 'landscape';
 export type ArabicFontChoice = 'Amiri' | 'Scheherazade New';
-export type WorksheetMode = 'none' | 'draw' | 'practice';
 
 export interface PrintSettings {
   template: PrintTemplate;
@@ -150,7 +149,6 @@ export interface PrintSettings {
   showTitle: boolean;
   showStudentNameLine: boolean;
   showQrCode: boolean;
-  worksheetMode: WorksheetMode;
   schoolFooter: string;
 }
 
