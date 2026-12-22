@@ -27,7 +27,7 @@ const ESTIMATED_IMAGE_PROCESS_TOKENS = 4200;
 const ESTIMATED_TEXT_PROCESS_TOKENS = 2200;
 const ESTIMATED_RECHECK_TOKENS = 1200;
 
-const languageSchema = z.enum(['tr', 'en', 'az', 'ur', 'fr', 'id']);
+const languageSchema = z.enum(['tr', 'en', 'az', 'ru', 'ur', 'fr', 'id']);
 
 const processTextSchema = z.object({
   text: z.string().min(3, 'Please paste the dua text first.').max(3000),

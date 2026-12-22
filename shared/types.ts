@@ -4,7 +4,7 @@ export type VerificationStatus = 'verified_quran' | 'verified_high' | 'needs_rev
 
 export type ScreenshotTranslationMatch = 'matches' | 'minor_diff' | 'major_diff' | 'none_in_image';
 
-export type TranslationLanguage = 'tr' | 'en' | 'az' | 'ur' | 'fr' | 'id';
+export type TranslationLanguage = 'tr' | 'en' | 'az' | 'ru' | 'ur' | 'fr' | 'id';
 
 export interface LanguageOption {
   code: TranslationLanguage;
@@ -43,6 +43,15 @@ export const SUPPORTED_LANGUAGES: readonly LanguageOption[] = [
     quranEdition: 'az.mammadaliyev',
     rtl: false,
     transliterationStyle: 'Azerbaijani phonetic spelling',
+  },
+  {
+    code: 'ru',
+    label: 'Русский (Russian)',
+    englishName: 'Russian',
+    nativeName: 'Русский',
+    quranEdition: 'ru.kuliev',
+    rtl: false,
+    transliterationStyle: 'Russian Cyrillic phonetic transliteration (транскрипция кириллицей)',
   },
   {
     code: 'ur',
