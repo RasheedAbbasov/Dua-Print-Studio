@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   getLanguageOption,
@@ -69,12 +70,7 @@ const BW_PALETTE: Palette = {
 
 function CornerOrnament({ color, className }: { color: string; className?: string }) {
   return (
-    <svg
-      viewBox="0 0 36 36"
-      className={className}
-      fill="none"
-      aria-hidden="true"
-    >
+    <svg viewBox="0 0 36 36" className={className} fill="none" aria-hidden="true">
       <path d="M2 34V10C2 5.58 5.58 2 10 2H34" stroke={color} strokeWidth="2" />
       <path d="M7 28V12C7 9.24 9.24 7 12 7H28" stroke={color} strokeWidth="1" opacity="0.7" />
       <circle cx="10" cy="10" r="2.2" fill={color} />
@@ -96,10 +92,7 @@ function ArchHeader({ color, accent, compact }: { color: string; accent: string;
         strokeWidth="2"
         strokeLinecap="round"
       />
-      <path
-        d="M120 14 L125 22 L120 30 L115 22 Z"
-        fill={accent}
-      />
+      <path d="M120 14 L125 22 L120 30 L115 22 Z" fill={accent} />
       <circle cx="88" cy="31" r="2" fill={accent} />
       <circle cx="152" cy="31" r="2" fill={accent} />
     </svg>
@@ -146,42 +139,92 @@ export function PrintCard({ dua, settings }: PrintCardProps) {
       ? 'font-arabic-scheherazade'
       : 'font-arabic-amiri';
 
-  // Smart auto-scaling based on combined content length, layout, and orientation
-  // so short duas look grand and long duas always fit cleanly inside the frame.
-  const isLandscape = settings.orientation === 'landscape';
-  const totalWeight =
-    dua.arabic.length * 1.45 +
-    (settings.showTransliteration ? dua.transliteration.length * 0.65 : 0) +
-    dua.translation.length * 0.75;
+  // Generous starting sizes — auto-fit loop below shrinks ONLY if content actually overflows.
+  const baseArabicPx = is4Up ? 22 : is2Up ? 34 : 56;
+  const baseTranslitPx = is4Up ? 10 : is2Up ? 13 : 18;
+  const baseEnglishPx = is4Up ? 12 : is2Up ? 16 : 23;
+  const titlePx = is4Up ? 11 : is2Up ? 14.5 : 20;
+  const metaPx = is4Up ? 8.5 : is2Up ? 10.5 : 13;
 
-  const densityFactor =
-    totalWeight > 900
-      ? 0.44
-      : totalWeight > 650
-        ? 0.54
-        : totalWeight > 460
-          ? 0.64
-          : totalWeight > 320
-            ? 0.74
-            : totalWeight > 210
-              ? 0.85
-              : totalWeight > 120
-                ? 0.94
-                : 1;
+  const contentRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
+  const [fitScale, setFitScale] = useState(1);
 
-  const orientationFactor = is1Up && isLandscape ? 0.86 : 1;
-  const baseArabicPx = is4Up ? 19 : is2Up ? 27 : 42;
-  const arabicSizePx = Math.max(
-    is4Up ? 11 : 15,
-    Math.round(baseArabicPx * densityFactor * orientationFactor * settings.arabicScale),
-  );
-  const arabicLineHeight = dua.arabic.length > 140 ? 1.8 : 2.0;
+  const fitKey = [
+    dua.arabic,
+    dua.transliteration,
+    dua.translation,
+    settings.layout,
+    settings.orientation,
+    settings.arabicFont,
+    settings.arabicScale,
+    settings.showTransliteration,
+    settings.showTitle,
+    settings.showSource,
+    settings.showStudentNameLine,
+    settings.showQrCode,
+    settings.template,
+    settings.schoolFooter,
+  ].join('|');
 
-  const textScale = Math.max(0.72, Math.min(1, densityFactor + 0.14));
-  const translitPx = Math.round((is4Up ? 9 : is2Up ? 11.5 : 15) * textScale * 10) / 10;
-  const englishPx = Math.round((is4Up ? 10.5 : is2Up ? 13.5 : 18.5) * textScale * 10) / 10;
-  const titlePx = is4Up ? 10.5 : is2Up ? 13.5 : 18;
-  const metaPx = is4Up ? 8 : is2Up ? 10 : 12.5;
+  useLayoutEffect(() => {
+    let cancelled = false;
+
+    const runFit = () => {
+      if (cancelled) return;
+      const box = contentRef.current;
+      const inner = innerRef.current;
+      if (!box || !inner) return;
+
+      const maxH = box.clientHeight;
+      const maxW = box.clientWidth;
+      if (maxH <= 0 || maxW <= 0) return;
+
+      // Measure directly in DOM by adjusting CSS custom property --fit
+      let low = 0.35;
+      let high = 1.0;
+
+      const fits = (scale: number) => {
+        inner.style.setProperty('--fit', String(scale));
+        return inner.scrollHeight <= maxH + 1 && inner.scrollWidth <= maxW + 1;
+      };
+
+      if (fits(1.0)) {
+        setFitScale(1.0);
+        return;
+      }
+
+      // Binary search for the largest font scale that fits cleanly with zero clipping
+      let best = low;
+      for (let i = 0; i < 10; i++) {
+        const mid = (low + high) / 2;
+        if (fits(mid)) {
+          best = mid;
+          low = mid;
+        } else {
+          high = mid;
+        }
+      }
+
+      const finalScale = Math.max(0.35, Math.floor(best * 100) / 100);
+      inner.style.setProperty('--fit', String(finalScale));
+      setFitScale(finalScale);
+    };
+
+    runFit();
+    // Re-measure once Arabic web fonts finish loading so metrics are exact
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(runFit).catch(() => undefined);
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [fitKey]);
+
+  const arabicSizePx = Math.round(baseArabicPx * settings.arabicScale * fitScale * 10) / 10;
+  const translitPx = Math.round(baseTranslitPx * fitScale * 10) / 10;
+  const englishPx = Math.round(baseEnglishPx * fitScale * 10) / 10;
 
   const qrUrl = dua.quranRef
     ? `https://quran.com/${dua.quranRef.surah}/${dua.quranRef.startAyah}`
@@ -279,53 +322,63 @@ export function PrintCard({ dua, settings }: PrintCardProps) {
         )}
       </div>
 
-      {/* Main Content: Arabic + Transliteration + Translation */}
+      {/* Main Content: DOM auto-fit container so text is ALWAYS as large as possible without clipping */}
       <div
-        className={`relative z-10 flex-1 flex flex-col items-center justify-center text-center min-h-0 ${
-          is4Up ? 'gap-1 py-1 px-1' : is2Up ? 'gap-2 py-2 px-2' : 'gap-3.5 py-4 px-4'
-        }`}
+        ref={contentRef}
+        className="relative z-10 flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden my-2"
       >
-        <p
-          dir="rtl"
-          className={`${fontClass} w-full break-words`}
-          style={{
-            fontSize: `${arabicSizePx}px`,
-            lineHeight: arabicLineHeight,
-            color: palette.text,
-          }}
+        <div
+          ref={innerRef}
+          style={{ ['--fit' as string]: String(fitScale) }}
+          className={`w-full flex flex-col items-center justify-center text-center ${
+            is4Up ? 'gap-1.5 px-1' : is2Up ? 'gap-2.5 px-2' : 'gap-4 px-4'
+          }`}
         >
-          {dua.arabic}
-        </p>
-
-        {settings.showTransliteration && dua.transliteration && (
           <p
+            dir="rtl"
+            className={`${fontClass} w-full break-words`}
             style={{
-              fontSize: `${translitPx}px`,
-              color: palette.muted,
+              fontSize: `calc(${baseArabicPx * settings.arabicScale}px * var(--fit, 1))`,
+              lineHeight: 1.9,
+              color: palette.text,
             }}
-            className="italic leading-relaxed max-w-[92%]"
           >
-            {dua.transliteration}
+            {dua.arabic}
           </p>
-        )}
 
-        {settings.template !== 'minimal' && (
-          <div
-            style={{ backgroundColor: palette.accent }}
-            className={`opacity-65 ${is4Up ? 'w-10 h-px my-0.5' : 'w-16 h-px my-1'}`}
-          />
-        )}
+          {settings.showTransliteration && dua.transliteration && (
+            <p
+              style={{
+                fontSize: `calc(${baseTranslitPx}px * var(--fit, 1))`,
+                color: palette.muted,
+              }}
+              className="italic leading-relaxed max-w-[94%]"
+            >
+              {dua.transliteration}
+            </p>
+          )}
 
-        <p
-          dir={langOpt.rtl ? 'rtl' : 'ltr'}
-          style={{
-            fontSize: `${englishPx}px`,
-            color: palette.text,
-          }}
-          className="font-medium leading-relaxed max-w-[94%]"
-        >
-          &ldquo;{dua.translation}&rdquo;
-        </p>
+          {settings.template !== 'minimal' && (
+            <div
+              style={{ backgroundColor: palette.accent }}
+              className={`opacity-65 shrink-0 ${is4Up ? 'w-10 h-px' : 'w-16 h-px'}`}
+            />
+          )}
+
+          <p
+            dir={langOpt.rtl ? 'rtl' : 'ltr'}
+            style={{
+              fontSize: `calc(${baseEnglishPx}px * var(--fit, 1))`,
+              color: palette.text,
+            }}
+            className="font-medium leading-relaxed max-w-[96%]"
+            data-arabic-px={arabicSizePx}
+            data-translit-px={translitPx}
+            data-english-px={englishPx}
+          >
+            &ldquo;{dua.translation}&rdquo;
+          </p>
+        </div>
       </div>
 
       {/* Footer: Source, Optional School Footer, Optional Quran.com Audio QR */}
