@@ -1,0 +1,17 @@
+{
+  "name": "Dua Print Studio",
+  "short_name": "Dua Studio",
+  "description": "Turn dua screenshots into verified, printable 8.5x11 classroom sheets.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF7F2",
+  "theme_color": "#1F5A4A",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,103 @@
+@import "tailwindcss";
+@import "./styles/print.css";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-amiri: "Amiri", "Traditional Arabic", serif;
+  --font-scheherazade: "Scheherazade New", "Amiri", serif;
+}
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  background-color: #faf7f2;
+  color: #1e2421;
+}
+
+.font-arabic-amiri {
+  font-family: "Amiri", "Traditional Arabic", serif;
+}
+
+.font-arabic-scheherazade {
+  font-family: "Scheherazade New", "Amiri", serif;
+}
+
+/* Soft subtle geometric dot pattern for app background */
+.bg-studio-pattern {
+  background-image: radial-gradient(rgba(31, 90, 74, 0.06) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* True-scale US Letter preview sheet */
+.print-sheet {
+  box-sizing: border-box;
+  background: #ffffff;
+  color: #1a1f1c;
+  display: grid;
+  overflow: hidden;
+  position: relative;
+}
+
+.print-sheet.portrait {
+  width: 8.5in;
+  height: 11in;
+}
+
+.print-sheet.landscape {
+  width: 11in;
+  height: 8.5in;
+}
+
+.print-sheet.layout-1-up {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr;
+  padding: 0.4in;
+}
+
+.print-sheet.layout-2-up.portrait {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr 1fr;
+  padding: 0.25in;
+}
+
+.print-sheet.layout-2-up.landscape {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr;
+  padding: 0.25in;
+}
+
+.print-sheet.layout-4-up {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  padding: 0.22in;
+}
+
+.cut-cell {
+  box-sizing: border-box;
+  padding: 0.14in;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.layout-2-up.portrait .cut-cell:first-child {
+  border-bottom: 1px dashed #9ca3af;
+}
+
+.layout-2-up.landscape .cut-cell:first-child {
+  border-right: 1px dashed #9ca3af;
+}
+
+.layout-4-up .cut-cell:nth-child(1) {
+  border-right: 1px dashed #9ca3af;
+  border-bottom: 1px dashed #9ca3af;
+}
+.layout-4-up .cut-cell:nth-child(2) {
+  border-bottom: 1px dashed #9ca3af;
+}
+.layout-4-up .cut-cell:nth-child(3) {
+  border-right: 1px dashed #9ca3af;
+}
