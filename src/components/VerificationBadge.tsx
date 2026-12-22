@@ -89,7 +89,7 @@ export function VerificationBadge({ report, compact = false }: VerificationBadge
           {report.canonicalSourceUsed && (
             <p className="text-xs font-medium">
               Matched against canonical Uthmani Quran text &amp;{' '}
-              <span className="font-semibold">{report.canonicalEdition || 'en.sahih'}</span>{' '}
+              <span className="font-semibold">{report.canonicalEdition || 'official'}</span>{' '}
               translation.
             </p>
           )}

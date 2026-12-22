@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
 import {
   FileText,
+  Globe,
   ImagePlus,
   ShieldCheck,
   Sparkles,
@@ -8,7 +9,27 @@ import {
 } from 'lucide-react';
 import { api, ApiError } from '../api/client';
 import { compressImageForUpload } from '../utils/imageCompress';
-import type { DuaRecord, UsageSummary } from '../../shared/types';
+import {
+  DEFAULT_LANGUAGE,
+  SUPPORTED_LANGUAGES,
+  type DuaRecord,
+  type TranslationLanguage,
+  type UsageSummary,
+} from '../../shared/types';
+
+const LANG_PREF_KEY = 'dua_print_studio_lang_v1';
+
+function loadSavedLanguage(): TranslationLanguage {
+  try {
+    const saved = localStorage.getItem(LANG_PREF_KEY);
+    if (saved && SUPPORTED_LANGUAGES.some((l) => l.code === saved)) {
+      return saved as TranslationLanguage;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return DEFAULT_LANGUAGE;
+}
 
 interface UploadPanelProps {
   usage: UsageSummary | null;
@@ -29,12 +50,21 @@ const STEPS = [
 
 export function UploadPanel({ usage, onProcessed, onUsageUpdate }: UploadPanelProps) {
   const [mode, setMode] = useState<'image' | 'text'>('image');
+  const [language, setLanguage] = useState<TranslationLanguage>(loadSavedLanguage);
   const [dragging, setDragging] = useState(false);
   const [pastedText, setPastedText] = useState('');
   const [processing, setProcessing] = useState(false);
   const [stepIdx, setStepIdx] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LANG_PREF_KEY, language);
+    } catch {
+      // ignore storage errors
+    }
+  }, [language]);
 
   useEffect(() => {
     if (!processing) {
@@ -62,7 +92,7 @@ export function UploadPanel({ usage, onProcessed, onUsageUpdate }: UploadPanelPr
       try {
         const compressed = await compressImageForUpload(file);
         previewUrl = compressed.previewUrl;
-        const result = await api.processScreenshot(compressed.blob, compressed.fileName);
+        const result = await api.processScreenshot(compressed.blob, compressed.fileName, language);
         onUsageUpdate(result.usage);
         onProcessed({ ...result, previewUrl });
       } catch (err) {
@@ -79,7 +109,7 @@ export function UploadPanel({ usage, onProcessed, onUsageUpdate }: UploadPanelPr
         setProcessing(false);
       }
     },
-    [onProcessed, onUsageUpdate],
+    [language, onProcessed, onUsageUpdate],
   );
 
   // Support Ctrl+V / Cmd+V screenshot paste anywhere on the upload screen
@@ -118,7 +148,7 @@ export function UploadPanel({ usage, onProcessed, onUsageUpdate }: UploadPanelPr
     setError(null);
     setProcessing(true);
     try {
-      const result = await api.processText(pastedText);
+      const result = await api.processText(pastedText, language);
       onUsageUpdate(result.usage);
       onProcessed({ ...result });
     } catch (err) {
@@ -145,8 +175,8 @@ export function UploadPanel({ usage, onProcessed, onUsageUpdate }: UploadPanelPr
         </p>
       </div>
 
-      {/* Mode Switch */}
-      <div className="flex justify-center">
+      {/* Mode Switch + Translation Language Picker */}
+      <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
         <div className="inline-flex bg-[#EFE9DD] p-1 rounded-xl border border-[#E2D9C8]">
           <button
             type="button"
@@ -181,6 +211,26 @@ export function UploadPanel({ usage, onProcessed, onUsageUpdate }: UploadPanelPr
             Paste Text Instead
           </button>
         </div>
+
+        <label className="inline-flex items-center gap-2 bg-white px-3.5 py-2 rounded-xl border border-[#D7CEBE] shadow-sm text-sm text-[#2A332E]">
+          <Globe className="w-4 h-4 text-[#1F5A4A] shrink-0" />
+          <span className="font-semibold text-xs text-[#6B7670] uppercase tracking-wide">
+            Language
+          </span>
+          <select
+            aria-label="Translation language"
+            disabled={processing}
+            value={language}
+            onChange={(e) => setLanguage(e.target.value as TranslationLanguage)}
+            className="bg-transparent font-semibold text-[#1E2421] focus:outline-none cursor-pointer pr-1"
+          >
+            {SUPPORTED_LANGUAGES.map((opt) => (
+              <option key={opt.code} value={opt.code}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
 
       {processing ? (

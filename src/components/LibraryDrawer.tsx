@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { BookOpen, Pencil, Printer, Search, Trash2 } from 'lucide-react';
 import { api, ApiError } from '../api/client';
 import { VerificationBadge } from './VerificationBadge';
-import type { DuaRecord } from '../../shared/types';
+import { getLanguageOption, type DuaRecord } from '../../shared/types';
 
 interface LibraryDrawerProps {
   onOpenPrint: (dua: DuaRecord) => void;
@@ -108,10 +108,22 @@ export function LibraryDrawer({ onOpenPrint, onOpenEdit }: LibraryDrawerProps) {
                   {item.arabic}
                 </p>
 
-                <p className="text-sm text-[#49544E] line-clamp-2">&ldquo;{item.translation}&rdquo;</p>
+                <p
+                  dir={getLanguageOption(item.translationLanguage).rtl ? 'rtl' : 'ltr'}
+                  className={`text-sm text-[#49544E] line-clamp-2 ${
+                    getLanguageOption(item.translationLanguage).rtl ? 'text-right' : ''
+                  }`}
+                >
+                  &ldquo;{item.translation}&rdquo;
+                </p>
 
                 <div className="flex flex-wrap items-center gap-1.5 pt-1">
                   <span className="text-xs font-semibold text-[#1F5A4A]">{item.sourceLabel}</span>
+                  {item.translationLanguage && (
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 uppercase">
+                      {item.translationLanguage}
+                    </span>
+                  )}
                   {item.tags.map((tag) => (
                     <span
                       key={tag}

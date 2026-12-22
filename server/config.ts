@@ -7,8 +7,8 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(3001),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   GEMINI_API_KEY: z.string().default(''),
-  GEMINI_MODEL: z.string().min(1).default('gemini-2.5-flash'),
-  GEMINI_VERIFY_MODEL: z.string().min(1).default('gemini-2.5-flash'),
+  GEMINI_MODEL: z.string().min(1).default('gemini-3.5-flash-lite'),
+  GEMINI_VERIFY_MODEL: z.string().min(1).default('gemini-3.5-flash-lite'),
   TEACHER_ACCESS_CODE: z.string().default(''),
   SESSION_SECRET: z.string().default(''),
   DAILY_REQUEST_CAP: z.coerce.number().int().min(1).max(10000).default(50),
@@ -23,7 +23,7 @@ const envSchema = z.object({
     .transform((v) => v.toLowerCase() === 'true' || v === '1'),
   TURNSTILE_SITE_KEY: z.string().default(''),
   TURNSTILE_SECRET_KEY: z.string().default(''),
-  QURAN_TRANSLATION_EDITION: z.string().min(1).default('en.sahih'),
+  QURAN_TRANSLATION_EDITION: z.string().default(''),
 });
 
 const parsed = envSchema.parse(process.env);

@@ -2,7 +2,14 @@ import crypto from 'node:crypto';
 import { Router, type RequestHandler } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
-import type { DuaRecord, ProcessResponse, RecheckResponse } from '../../shared/types.js';
+import {
+  DEFAULT_LANGUAGE,
+  getLanguageOption,
+  type DuaRecord,
+  type ProcessResponse,
+  type RecheckResponse,
+  type TranslationLanguage,
+} from '../../shared/types.js';
 import { config } from '../config.js';
 import { hashTextKey, ImageValidationError, validateImageBuffer } from '../services/imageCheck.js';
 import { lookupCanonicalQuran } from '../services/quranApi.js';
@@ -20,8 +27,11 @@ const ESTIMATED_IMAGE_PROCESS_TOKENS = 4200;
 const ESTIMATED_TEXT_PROCESS_TOKENS = 2200;
 const ESTIMATED_RECHECK_TOKENS = 1200;
 
+const languageSchema = z.enum(['tr', 'en', 'az', 'ur', 'fr', 'id']);
+
 const processTextSchema = z.object({
   text: z.string().min(3, 'Please paste the dua text first.').max(3000),
+  language: languageSchema.optional().default(DEFAULT_LANGUAGE),
 });
 
 const quranRefSchema = z.object({
@@ -38,11 +48,13 @@ const recheckSchema = z.object({
   sourceLabel: z.string().max(200).default('General Dua'),
   existingImageTranslation: z.string().max(4000).optional(),
   quranRef: quranRefSchema.optional(),
+  language: languageSchema.optional().default(DEFAULT_LANGUAGE),
 });
 
 const saveLibrarySchema = z.object({
   id: z.string().min(1).max(100),
   imageHash: z.string().max(128).optional(),
+  translationLanguage: languageSchema.optional(),
   title: z.string().min(1).max(180),
   occasion: z.string().max(200).optional(),
   arabic: z.string().min(1).max(6000),
@@ -68,11 +80,21 @@ const saveLibrarySchema = z.object({
   createdAt: z.string().max(60).optional(),
 });
 
+function resolveQuranEdition(language: TranslationLanguage): string {
+  // Always use the selected language's verified AlQuran Cloud edition (e.g. tr.diyanet for Turkish).
+  // Fall back to QURAN_TRANSLATION_EDITION only if explicitly set for English override.
+  if (language === 'en' && config.quranTranslationEdition) {
+    return config.quranTranslationEdition;
+  }
+  return getLanguageOption(language).quranEdition;
+}
+
 function buildDuaRecordFromDraft(
   draft: ExtractionDraft,
   verifyReport: RecheckResponse['verification'],
   canonicalApplied: Awaited<ReturnType<typeof lookupCanonicalQuran>>,
   cacheKey: string,
+  language: TranslationLanguage,
 ): DuaRecord {
   const now = new Date().toISOString();
   const useCanonical = Boolean(canonicalApplied && verifyReport.canonicalSourceUsed);
@@ -80,6 +102,7 @@ function buildDuaRecordFromDraft(
   return {
     id: crypto.randomUUID(),
     imageHash: cacheKey,
+    translationLanguage: language,
     title: draft.title,
     occasion: draft.occasion || undefined,
     arabic: useCanonical && canonicalApplied ? canonicalApplied.arabic : draft.arabic,
@@ -115,8 +138,9 @@ function mapErrorStatus(err: unknown): { status: number; message: string } {
     return { status: 400, message: 'Could not read the uploaded image.' };
   }
   console.error('[api] Error processing dua:', err);
+  // Use 503 instead of 502 so Cloudflare's proxy passes our JSON error message through intact.
   return {
-    status: 502,
+    status: 503,
     message:
       'Could not reach the verification service right now. Please try again in a moment.',
   };
@@ -168,10 +192,15 @@ export function createDuasRouter(deps: {
 
       let reserved = false;
       try {
+        const langParsed = languageSchema.safeParse(req.body?.language);
+        const language: TranslationLanguage = langParsed.success
+          ? langParsed.data
+          : DEFAULT_LANGUAGE;
         const validated = validateImageBuffer(req.file.buffer, config.maxUploadBytes);
 
-        // Zero-token cache lookup by SHA-256 hash
-        const cached = await deps.store.getCacheEntry(`img:${validated.sha256}`);
+        // Zero-token cache lookup by SHA-256 hash + language
+        const cacheKey = `img:${validated.sha256}:${language}`;
+        const cached = await deps.store.getCacheEntry(cacheKey);
         if (cached) {
           const usage = await deps.usageGuard.getSummary();
           const payload: ProcessResponse = {
@@ -193,7 +222,12 @@ export function createDuasRouter(deps: {
         await deps.usageGuard.reserve(ESTIMATED_IMAGE_PROCESS_TOKENS);
         reserved = true;
 
-        const draft = await extractDuaFromImage(geminiCfg, req.file.buffer, validated.mimeType);
+        const draft = await extractDuaFromImage(
+          geminiCfg,
+          req.file.buffer,
+          validated.mimeType,
+          language,
+        );
 
         if (!draft.hasDuaText || !draft.arabic) {
           const usage = await deps.usageGuard.reconcile(
@@ -211,7 +245,7 @@ export function createDuasRouter(deps: {
         }
 
         const canonicalQuran = draft.quranRef
-          ? await lookupCanonicalQuran(draft.quranRef, config.quranTranslationEdition)
+          ? await lookupCanonicalQuran(draft.quranRef, resolveQuranEdition(language))
           : null;
 
         const verified = await verifyDuaAndTranslation(
@@ -219,6 +253,7 @@ export function createDuasRouter(deps: {
           draft,
           { buffer: req.file.buffer, mimeType: validated.mimeType },
           canonicalQuran,
+          language,
         );
 
         const actualTokens = draft.totalTokens + verified.totalTokens;
@@ -233,8 +268,9 @@ export function createDuasRouter(deps: {
           verified.report,
           canonicalQuran,
           validated.sha256,
+          language,
         );
-        await deps.store.setCacheEntry(`img:${validated.sha256}`, dua);
+        await deps.store.setCacheEntry(cacheKey, dua);
 
         const payload: ProcessResponse = { dua, cached: false, usage };
         res.json(payload);
@@ -257,8 +293,10 @@ export function createDuasRouter(deps: {
 
     let reserved = false;
     try {
+      const language = parsed.data.language;
       const textHash = hashTextKey(parsed.data.text);
-      const cached = await deps.store.getCacheEntry(`txt:${textHash}`);
+      const cacheKey = `txt:${textHash}:${language}`;
+      const cached = await deps.store.getCacheEntry(cacheKey);
       if (cached) {
         const usage = await deps.usageGuard.getSummary();
         const payload: ProcessResponse = {
@@ -280,7 +318,7 @@ export function createDuasRouter(deps: {
       await deps.usageGuard.reserve(ESTIMATED_TEXT_PROCESS_TOKENS);
       reserved = true;
 
-      const draft = await extractDuaFromText(geminiCfg, parsed.data.text);
+      const draft = await extractDuaFromText(geminiCfg, parsed.data.text, language);
       if (!draft.hasDuaText || !draft.arabic) {
         const usage = await deps.usageGuard.reconcile(
           ESTIMATED_TEXT_PROCESS_TOKENS,
@@ -295,18 +333,30 @@ export function createDuasRouter(deps: {
       }
 
       const canonicalQuran = draft.quranRef
-        ? await lookupCanonicalQuran(draft.quranRef, config.quranTranslationEdition)
+        ? await lookupCanonicalQuran(draft.quranRef, resolveQuranEdition(language))
         : null;
 
-      const verified = await verifyDuaAndTranslation(geminiCfg, draft, undefined, canonicalQuran);
+      const verified = await verifyDuaAndTranslation(
+        geminiCfg,
+        draft,
+        undefined,
+        canonicalQuran,
+        language,
+      );
       const usage = await deps.usageGuard.reconcile(
         ESTIMATED_TEXT_PROCESS_TOKENS,
         draft.totalTokens + verified.totalTokens,
       );
       reserved = false;
 
-      const dua = buildDuaRecordFromDraft(draft, verified.report, canonicalQuran, textHash);
-      await deps.store.setCacheEntry(`txt:${textHash}`, dua);
+      const dua = buildDuaRecordFromDraft(
+        draft,
+        verified.report,
+        canonicalQuran,
+        textHash,
+        language,
+      );
+      await deps.store.setCacheEntry(cacheKey, dua);
 
       const payload: ProcessResponse = { dua, cached: false, usage };
       res.json(payload);
@@ -339,7 +389,10 @@ export function createDuasRouter(deps: {
       reserved = true;
 
       const canonicalQuran = parsed.data.quranRef
-        ? await lookupCanonicalQuran(parsed.data.quranRef, config.quranTranslationEdition)
+        ? await lookupCanonicalQuran(
+            parsed.data.quranRef,
+            resolveQuranEdition(parsed.data.language),
+          )
         : null;
 
       const verified = await recheckEditedDua(geminiCfg, parsed.data, canonicalQuran);

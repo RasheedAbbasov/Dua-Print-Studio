@@ -65,20 +65,25 @@ export const api = {
     return requestJson('/api/usage');
   },
 
-  processScreenshot(imageBlob: Blob, fileName: string): Promise<ProcessResponse> {
+  processScreenshot(
+    imageBlob: Blob,
+    fileName: string,
+    language: string,
+  ): Promise<ProcessResponse> {
     const form = new FormData();
     form.append('image', imageBlob, fileName);
+    form.append('language', language);
     return requestJson<ProcessResponse>('/api/process', {
       method: 'POST',
       body: form,
     });
   },
 
-  processText(text: string): Promise<ProcessResponse> {
+  processText(text: string, language: string): Promise<ProcessResponse> {
     return requestJson<ProcessResponse>('/api/process-text', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, language }),
     });
   },
 
@@ -89,6 +94,7 @@ export const api = {
     sourceLabel: string;
     existingImageTranslation?: string;
     quranRef?: QuranReference;
+    language?: string;
   }): Promise<RecheckResponse> {
     return requestJson<RecheckResponse>('/api/recheck', {
       method: 'POST',

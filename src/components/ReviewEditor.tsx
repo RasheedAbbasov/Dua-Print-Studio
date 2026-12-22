@@ -10,7 +10,11 @@ import {
 } from 'lucide-react';
 import { api, ApiError } from '../api/client';
 import { VerificationBadge } from './VerificationBadge';
-import type { DuaRecord, UsageSummary } from '../../shared/types';
+import {
+  getLanguageOption,
+  type DuaRecord,
+  type UsageSummary,
+} from '../../shared/types';
 
 interface ReviewEditorProps {
   dua: DuaRecord;
@@ -36,6 +40,8 @@ export function ReviewEditor({
   const [recheckError, setRecheckError] = useState<string | null>(null);
   const [tagDraft, setTagDraft] = useState(dua.tags.join(', '));
 
+  const langOpt = getLanguageOption(dua.translationLanguage);
+
   const hasSuggestedArabic =
     dua.verification.suggestedArabic &&
     dua.verification.suggestedArabic.trim() !== dua.arabic.trim();
@@ -58,6 +64,7 @@ export function ReviewEditor({
         sourceLabel: dua.sourceLabel,
         existingImageTranslation: dua.existingImageTranslation,
         quranRef: dua.quranRef,
+        language: dua.translationLanguage || 'tr',
       });
       onUsageUpdate(res.usage);
       onChange({
@@ -245,13 +252,16 @@ export function ReviewEditor({
 
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wide text-[#6B7670] mb-1.5">
-              English Translation
+              {langOpt.nativeName} Translation
             </label>
             <textarea
+              dir={langOpt.rtl ? 'rtl' : 'ltr'}
               rows={3}
               value={dua.translation}
               onChange={(e) => onChange({ ...dua, translation: e.target.value })}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#D7CEBE] bg-[#FCFBF8] text-sm sm:text-base leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#1F5A4A]/30 focus:border-[#1F5A4A]"
+              className={`w-full px-3.5 py-2.5 rounded-xl border border-[#D7CEBE] bg-[#FCFBF8] text-base sm:text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#1F5A4A]/30 focus:border-[#1F5A4A] ${
+                langOpt.rtl ? 'text-right' : ''
+              }`}
             />
           </div>
 

@@ -4,6 +4,83 @@ export type VerificationStatus = 'verified_quran' | 'verified_high' | 'needs_rev
 
 export type ScreenshotTranslationMatch = 'matches' | 'minor_diff' | 'major_diff' | 'none_in_image';
 
+export type TranslationLanguage = 'tr' | 'en' | 'az' | 'ur' | 'fr' | 'id';
+
+export interface LanguageOption {
+  code: TranslationLanguage;
+  label: string;
+  englishName: string;
+  nativeName: string;
+  quranEdition: string;
+  rtl: boolean;
+  transliterationStyle: string;
+}
+
+export const SUPPORTED_LANGUAGES: readonly LanguageOption[] = [
+  {
+    code: 'tr',
+    label: 'Türkçe (Turkish)',
+    englishName: 'Turkish',
+    nativeName: 'Türkçe',
+    quranEdition: 'tr.diyanet',
+    rtl: false,
+    transliterationStyle: 'Turkish phonetic spelling (Türkçe okunuş)',
+  },
+  {
+    code: 'en',
+    label: 'English',
+    englishName: 'English',
+    nativeName: 'English',
+    quranEdition: 'en.sahih',
+    rtl: false,
+    transliterationStyle: 'English phonetic transliteration',
+  },
+  {
+    code: 'az',
+    label: 'Azərbaycanca (Azerbaijani)',
+    englishName: 'Azerbaijani',
+    nativeName: 'Azərbaycanca',
+    quranEdition: 'az.mammadaliyev',
+    rtl: false,
+    transliterationStyle: 'Azerbaijani phonetic spelling',
+  },
+  {
+    code: 'ur',
+    label: 'اردو (Urdu)',
+    englishName: 'Urdu',
+    nativeName: 'اردو',
+    quranEdition: 'ur.jalandhry',
+    rtl: true,
+    transliterationStyle: 'simple Latin-script phonetic pronunciation',
+  },
+  {
+    code: 'fr',
+    label: 'Français (French)',
+    englishName: 'French',
+    nativeName: 'Français',
+    quranEdition: 'fr.hamidullah',
+    rtl: false,
+    transliterationStyle: 'French phonetic transliteration',
+  },
+  {
+    code: 'id',
+    label: 'Bahasa Indonesia',
+    englishName: 'Indonesian',
+    nativeName: 'Bahasa Indonesia',
+    quranEdition: 'id.indonesian',
+    rtl: false,
+    transliterationStyle: 'Indonesian phonetic transliteration',
+  },
+] as const;
+
+export const DEFAULT_LANGUAGE: TranslationLanguage = 'tr';
+
+export function getLanguageOption(code?: string): LanguageOption {
+  return (
+    SUPPORTED_LANGUAGES.find((l) => l.code === code) ?? SUPPORTED_LANGUAGES[0]!
+  );
+}
+
 export interface QuranReference {
   surah: number;
   startAyah: number;
@@ -27,6 +104,7 @@ export interface VerificationReport {
 export interface DuaRecord {
   id: string;
   imageHash?: string;
+  translationLanguage?: TranslationLanguage;
   title: string;
   occasion?: string;
   arabic: string;

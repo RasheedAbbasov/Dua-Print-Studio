@@ -1,5 +1,10 @@
 import { QRCodeSVG } from 'qrcode.react';
-import type { AccentTheme, DuaRecord, PrintSettings } from '../../shared/types';
+import {
+  getLanguageOption,
+  type AccentTheme,
+  type DuaRecord,
+  type PrintSettings,
+} from '../../shared/types';
 
 interface Palette {
   primary: string;
@@ -130,6 +135,7 @@ interface PrintCardProps {
 
 export function PrintCard({ dua, settings }: PrintCardProps) {
   const palette = settings.colorMode === 'bw' ? BW_PALETTE : PALETTES[settings.accentTheme];
+  const langOpt = getLanguageOption(dua.translationLanguage);
   const is4Up = settings.layout === '4-up';
   const is2Up = settings.layout === '2-up';
   const is1Up = settings.layout === '1-up';
@@ -287,6 +293,7 @@ export function PrintCard({ dua, settings }: PrintCardProps) {
         )}
 
         <p
+          dir={langOpt.rtl ? 'rtl' : 'ltr'}
           style={{
             fontSize: `${englishPx}px`,
             color: palette.text,
