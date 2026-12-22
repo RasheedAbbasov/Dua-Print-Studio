@@ -146,17 +146,42 @@ export function PrintCard({ dua, settings }: PrintCardProps) {
       ? 'font-arabic-scheherazade'
       : 'font-arabic-amiri';
 
-  // Responsive typography tailored specifically to physical US Letter dimensions
-  const baseArabicPx = is4Up ? 22 : is2Up ? 32 : 52;
-  const arabicLen = dua.arabic.length;
-  const lenFactor =
-    arabicLen > 280 ? 0.56 : arabicLen > 180 ? 0.68 : arabicLen > 110 ? 0.8 : arabicLen > 60 ? 0.92 : 1;
-  const arabicSizePx = Math.round(baseArabicPx * lenFactor * settings.arabicScale);
+  // Smart auto-scaling based on combined content length, layout, and orientation
+  // so short duas look grand and long duas always fit cleanly inside the frame.
+  const isLandscape = settings.orientation === 'landscape';
+  const totalWeight =
+    dua.arabic.length * 1.45 +
+    (settings.showTransliteration ? dua.transliteration.length * 0.65 : 0) +
+    dua.translation.length * 0.75;
 
-  const translitPx = is4Up ? 10 : is2Up ? 13 : 18;
-  const englishPx = is4Up ? 11.5 : is2Up ? 15.5 : 22;
-  const titlePx = is4Up ? 11.5 : is2Up ? 15 : 21;
-  const metaPx = is4Up ? 8.5 : is2Up ? 11 : 13.5;
+  const densityFactor =
+    totalWeight > 900
+      ? 0.44
+      : totalWeight > 650
+        ? 0.54
+        : totalWeight > 460
+          ? 0.64
+          : totalWeight > 320
+            ? 0.74
+            : totalWeight > 210
+              ? 0.85
+              : totalWeight > 120
+                ? 0.94
+                : 1;
+
+  const orientationFactor = is1Up && isLandscape ? 0.86 : 1;
+  const baseArabicPx = is4Up ? 19 : is2Up ? 27 : 42;
+  const arabicSizePx = Math.max(
+    is4Up ? 11 : 15,
+    Math.round(baseArabicPx * densityFactor * orientationFactor * settings.arabicScale),
+  );
+  const arabicLineHeight = dua.arabic.length > 140 ? 1.8 : 2.0;
+
+  const textScale = Math.max(0.72, Math.min(1, densityFactor + 0.14));
+  const translitPx = Math.round((is4Up ? 9 : is2Up ? 11.5 : 15) * textScale * 10) / 10;
+  const englishPx = Math.round((is4Up ? 10.5 : is2Up ? 13.5 : 18.5) * textScale * 10) / 10;
+  const titlePx = is4Up ? 10.5 : is2Up ? 13.5 : 18;
+  const metaPx = is4Up ? 8 : is2Up ? 10 : 12.5;
 
   const qrUrl = dua.quranRef
     ? `https://quran.com/${dua.quranRef.surah}/${dua.quranRef.startAyah}`
@@ -190,7 +215,7 @@ export function PrintCard({ dua, settings }: PrintCardProps) {
     <article
       style={outerStyle}
       className={`relative w-full h-full flex flex-col justify-between box-border overflow-hidden ${
-        is4Up ? 'p-3.5 rounded-lg' : is2Up ? 'p-6 rounded-xl' : is1Up ? 'p-10 rounded-2xl' : ''
+        is4Up ? 'p-3 rounded-lg' : is2Up ? 'p-4 rounded-xl' : is1Up ? 'p-7 rounded-2xl' : ''
       }`}
     >
       {/* Template corner ornaments */}
@@ -257,14 +282,15 @@ export function PrintCard({ dua, settings }: PrintCardProps) {
       {/* Main Content: Arabic + Transliteration + Translation */}
       <div
         className={`relative z-10 flex-1 flex flex-col items-center justify-center text-center min-h-0 ${
-          is4Up ? 'gap-1.5 py-1.5 px-1' : is2Up ? 'gap-2.5 py-3 px-3' : 'gap-5 py-6 px-6'
+          is4Up ? 'gap-1 py-1 px-1' : is2Up ? 'gap-2 py-2 px-2' : 'gap-3.5 py-4 px-4'
         }`}
       >
         <p
           dir="rtl"
-          className={`${fontClass} leading-[2.05] w-full break-words`}
+          className={`${fontClass} w-full break-words`}
           style={{
             fontSize: `${arabicSizePx}px`,
+            lineHeight: arabicLineHeight,
             color: palette.text,
           }}
         >

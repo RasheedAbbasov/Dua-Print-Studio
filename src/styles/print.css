@@ -77,14 +77,14 @@
     break-inside: avoid !important;
   }
 
-  /* Keep exact physical US Letter size minus a tiny rounding safety buffer (avoids blank page 2) */
+  /* Keep exact physical US Letter size minus a small rounding buffer (avoids blank page 2 & clipping) */
   .print-sheet.portrait {
     width: 8.5in !important;
-    height: 10.98in !important;
+    height: 10.9in !important;
   }
 
   .print-sheet.landscape {
-    width: 10.98in !important;
+    width: 10.9in !important;
     height: 8.5in !important;
   }
 }
