@@ -144,6 +144,7 @@ export interface PrintSettings {
   orientation: SheetOrientation;
   arabicFont: ArabicFontChoice;
   arabicScale: number;
+  textScale?: number;
   showTransliteration: boolean;
   showSource: boolean;
   showTitle: boolean;

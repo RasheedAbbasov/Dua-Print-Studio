@@ -30,6 +30,7 @@ const DEFAULT_SETTINGS: PrintSettings = {
   orientation: 'portrait',
   arabicFont: 'Amiri',
   arabicScale: 1,
+  textScale: 1,
   showTransliteration: true,
   showSource: true,
   showTitle: true,
@@ -219,8 +220,8 @@ export function PrintDesigner({ dua, isSaved, onSave, onBack }: PrintDesignerPro
 
   return (
     <div className="space-y-5">
-      {/* Dynamic @page orientation for crisp 8.5x11 printing */}
-      <style>{`@media print { @page { size: letter ${settings.orientation}; margin: 0; } }`}</style>
+      {/* Top-level @page rule (must NOT be nested inside @media print!) */}
+      <style>{`@page { size: letter ${settings.orientation}; margin: 0; }`}</style>
 
       {/* Top Action Bar */}
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
@@ -419,7 +420,7 @@ export function PrintDesigner({ dua, isSaved, onSave, onBack }: PrintDesignerPro
           </div>
 
           {/* Font & Size */}
-          <div className="space-y-2.5">
+          <div className="space-y-3">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold uppercase tracking-wider text-[#6B7670]">
                 Arabic Font &amp; Size
@@ -446,11 +447,31 @@ export function PrintDesigner({ dua, isSaved, onSave, onBack }: PrintDesignerPro
             </div>
             <input
               type="range"
-              min={0.75}
-              max={1.35}
+              aria-label="Arabic text size"
+              min={0.65}
+              max={1.5}
               step={0.05}
               value={settings.arabicScale}
               onChange={(e) => update('arabicScale', Number(e.target.value))}
+              className="w-full accent-[#1F5A4A]"
+            />
+
+            <div className="flex items-center justify-between pt-1">
+              <label className="text-xs font-bold uppercase tracking-wider text-[#6B7670]">
+                Translation Size
+              </label>
+              <span className="text-xs font-semibold text-[#1F5A4A]">
+                {Math.round((settings.textScale ?? 1) * 100)}%
+              </span>
+            </div>
+            <input
+              type="range"
+              aria-label="Translation text size"
+              min={0.7}
+              max={1.4}
+              step={0.05}
+              value={settings.textScale ?? 1}
+              onChange={(e) => update('textScale', Number(e.target.value))}
               className="w-full accent-[#1F5A4A]"
             />
           </div>

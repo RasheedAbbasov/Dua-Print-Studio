@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
+import { computeCardTypography } from '../utils/cardTypography';
 import {
   getLanguageOption,
   type AccentTheme,
@@ -82,7 +83,7 @@ function ArchHeader({ color, accent, compact }: { color: string; accent: string;
   return (
     <svg
       viewBox="0 0 240 44"
-      className={compact ? 'w-32 h-6 mx-auto mb-1' : 'w-56 h-10 mx-auto mb-2'}
+      className={compact ? 'w-28 h-5 mx-auto mb-1' : 'w-52 h-9 mx-auto mb-2'}
       fill="none"
       aria-hidden="true"
     >
@@ -139,18 +140,24 @@ export function PrintCard({ dua, settings }: PrintCardProps) {
       ? 'font-arabic-scheherazade'
       : 'font-arabic-amiri';
 
-  // Generous starting sizes — auto-fit loop below shrinks ONLY if content actually overflows.
-  const baseArabicPx = is4Up ? 22 : is2Up ? 34 : 56;
-  const baseTranslitPx = is4Up ? 10 : is2Up ? 13 : 18;
-  const baseEnglishPx = is4Up ? 12 : is2Up ? 16 : 23;
-  const titlePx = is4Up ? 11 : is2Up ? 14.5 : 20;
-  const metaPx = is4Up ? 8.5 : is2Up ? 10.5 : 13;
+  const typo = computeCardTypography({
+    arabic: dua.arabic,
+    transliteration: dua.transliteration,
+    translation: dua.translation,
+    layout: settings.layout,
+    orientation: settings.orientation,
+    showTransliteration: settings.showTransliteration,
+    arabicScale: settings.arabicScale,
+    textScale: settings.textScale ?? 1,
+  });
 
-  const contentRef = useRef<HTMLDivElement>(null);
+  // Gentle HEIGHT-ONLY overflow guard (never checks scrollWidth so Arabic overhang can never shrink text!).
+  // Clamped safely to >= 0.72 so text can never collapse tiny.
+  const boxRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
-  const [fitScale, setFitScale] = useState(1);
+  const [heightGuard, setHeightGuard] = useState(1);
 
-  const fitKey = [
+  const guardKey = [
     dua.arabic,
     dua.transliteration,
     dua.translation,
@@ -158,6 +165,7 @@ export function PrintCard({ dua, settings }: PrintCardProps) {
     settings.orientation,
     settings.arabicFont,
     settings.arabicScale,
+    settings.textScale ?? 1,
     settings.showTransliteration,
     settings.showTitle,
     settings.showSource,
@@ -168,63 +176,32 @@ export function PrintCard({ dua, settings }: PrintCardProps) {
   ].join('|');
 
   useLayoutEffect(() => {
-    let cancelled = false;
-
-    const runFit = () => {
-      if (cancelled) return;
-      const box = contentRef.current;
+    const check = () => {
+      const box = boxRef.current;
       const inner = innerRef.current;
-      if (!box || !inner) return;
-
-      const maxH = box.clientHeight;
-      const maxW = box.clientWidth;
-      if (maxH <= 0 || maxW <= 0) return;
-
-      // Measure directly in DOM by adjusting CSS custom property --fit
-      let low = 0.35;
-      let high = 1.0;
-
-      const fits = (scale: number) => {
-        inner.style.setProperty('--fit', String(scale));
-        return inner.scrollHeight <= maxH + 1 && inner.scrollWidth <= maxW + 1;
-      };
-
-      if (fits(1.0)) {
-        setFitScale(1.0);
+      if (!box || !inner || box.clientHeight <= 0) {
+        setHeightGuard(1);
         return;
       }
-
-      // Binary search for the largest font scale that fits cleanly with zero clipping
-      let best = low;
-      for (let i = 0; i < 10; i++) {
-        const mid = (low + high) / 2;
-        if (fits(mid)) {
-          best = mid;
-          low = mid;
-        } else {
-          high = mid;
-        }
+      const ratio = box.clientHeight / Math.max(1, inner.offsetHeight);
+      if (ratio >= 0.99) {
+        setHeightGuard(1);
+      } else {
+        setHeightGuard(Math.max(0.72, Math.floor(ratio * 0.96 * 100) / 100));
       }
-
-      const finalScale = Math.max(0.35, Math.floor(best * 100) / 100);
-      inner.style.setProperty('--fit', String(finalScale));
-      setFitScale(finalScale);
     };
 
-    runFit();
-    // Re-measure once Arabic web fonts finish loading so metrics are exact
+    setHeightGuard(1);
+    const raf = requestAnimationFrame(check);
     if (typeof document !== 'undefined' && document.fonts?.ready) {
-      document.fonts.ready.then(runFit).catch(() => undefined);
+      document.fonts.ready.then(check).catch(() => undefined);
     }
+    return () => cancelAnimationFrame(raf);
+  }, [guardKey]);
 
-    return () => {
-      cancelled = true;
-    };
-  }, [fitKey]);
-
-  const arabicSizePx = Math.round(baseArabicPx * settings.arabicScale * fitScale * 10) / 10;
-  const translitPx = Math.round(baseTranslitPx * fitScale * 10) / 10;
-  const englishPx = Math.round(baseEnglishPx * fitScale * 10) / 10;
+  const arabicPt = Math.round(typo.arabicPt * heightGuard * 10) / 10;
+  const translitPt = Math.round(typo.translitPt * heightGuard * 10) / 10;
+  const englishPt = Math.round(typo.englishPt * heightGuard * 10) / 10;
 
   const qrUrl = dua.quranRef
     ? `https://quran.com/${dua.quranRef.surah}/${dua.quranRef.startAyah}`
@@ -258,7 +235,7 @@ export function PrintCard({ dua, settings }: PrintCardProps) {
     <article
       style={outerStyle}
       className={`relative w-full h-full flex flex-col justify-between box-border overflow-hidden ${
-        is4Up ? 'p-3 rounded-lg' : is2Up ? 'p-4 rounded-xl' : is1Up ? 'p-7 rounded-2xl' : ''
+        is4Up ? 'p-3 rounded-lg' : is2Up ? 'p-5 rounded-xl' : is1Up ? 'p-8 rounded-2xl' : ''
       }`}
     >
       {/* Template corner ornaments */}
@@ -283,12 +260,12 @@ export function PrintCard({ dua, settings }: PrintCardProps) {
         </>
       )}
 
-      {/* Top Section: Optional student name line + Title */}
+      {/* Top Section */}
       <div className="relative z-10 text-center shrink-0">
         {settings.showStudentNameLine && !is4Up && (
           <div
-            style={{ color: palette.muted, fontSize: `${metaPx}px` }}
-            className="flex justify-between items-center mb-3 px-2 font-medium"
+            style={{ color: palette.muted, fontSize: `${typo.metaPt}pt` }}
+            className="flex justify-between items-center mb-3 px-1 font-medium"
           >
             <span>Name: _______________________</span>
             <span>Date: ______________</span>
@@ -301,8 +278,8 @@ export function PrintCard({ dua, settings }: PrintCardProps) {
 
         {settings.showTitle && dua.title && (
           <h3
-            style={{ color: palette.primary, fontSize: `${titlePx}px` }}
-            className="font-bold uppercase tracking-[0.14em] leading-snug"
+            style={{ color: palette.primary, fontSize: `${typo.titlePt}pt` }}
+            className="font-bold uppercase tracking-[0.12em] leading-snug"
           >
             {dua.title}
           </h3>
@@ -322,24 +299,23 @@ export function PrintCard({ dua, settings }: PrintCardProps) {
         )}
       </div>
 
-      {/* Main Content: DOM auto-fit container so text is ALWAYS as large as possible without clipping */}
+      {/* Main Content */}
       <div
-        ref={contentRef}
-        className="relative z-10 flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden my-2"
+        ref={boxRef}
+        className="relative z-10 flex-1 min-h-0 w-full flex items-center justify-center my-2"
       >
         <div
           ref={innerRef}
-          style={{ ['--fit' as string]: String(fitScale) }}
           className={`w-full flex flex-col items-center justify-center text-center ${
-            is4Up ? 'gap-1.5 px-1' : is2Up ? 'gap-2.5 px-2' : 'gap-4 px-4'
+            is4Up ? 'gap-1.5 px-1' : is2Up ? 'gap-2.5 px-2' : 'gap-4 px-3'
           }`}
         >
           <p
             dir="rtl"
             className={`${fontClass} w-full break-words`}
             style={{
-              fontSize: `calc(${baseArabicPx * settings.arabicScale}px * var(--fit, 1))`,
-              lineHeight: 1.9,
+              fontSize: `${arabicPt}pt`,
+              lineHeight: typo.arabicLineHeight,
               color: palette.text,
             }}
           >
@@ -349,7 +325,7 @@ export function PrintCard({ dua, settings }: PrintCardProps) {
           {settings.showTransliteration && dua.transliteration && (
             <p
               style={{
-                fontSize: `calc(${baseTranslitPx}px * var(--fit, 1))`,
+                fontSize: `${translitPt}pt`,
                 color: palette.muted,
               }}
               className="italic leading-relaxed max-w-[94%]"
@@ -368,22 +344,19 @@ export function PrintCard({ dua, settings }: PrintCardProps) {
           <p
             dir={langOpt.rtl ? 'rtl' : 'ltr'}
             style={{
-              fontSize: `calc(${baseEnglishPx}px * var(--fit, 1))`,
+              fontSize: `${englishPt}pt`,
               color: palette.text,
             }}
-            className="font-medium leading-relaxed max-w-[96%]"
-            data-arabic-px={arabicSizePx}
-            data-translit-px={translitPx}
-            data-english-px={englishPx}
+            className="font-medium leading-relaxed max-w-[94%]"
           >
             &ldquo;{dua.translation}&rdquo;
           </p>
         </div>
       </div>
 
-      {/* Footer: Source, Optional School Footer, Optional Quran.com Audio QR */}
+      {/* Footer */}
       <div className="relative z-10 flex items-end justify-between gap-2 shrink-0 pt-1">
-        <div className="flex-1 text-left" style={{ fontSize: `${metaPx}px`, color: palette.muted }}>
+        <div className="flex-1 text-left" style={{ fontSize: `${typo.metaPt}pt`, color: palette.muted }}>
           {settings.schoolFooter.trim() && (
             <span className="font-medium opacity-85">{settings.schoolFooter.trim()}</span>
           )}
@@ -391,7 +364,7 @@ export function PrintCard({ dua, settings }: PrintCardProps) {
 
         {settings.showSource && dua.sourceLabel && (
           <div
-            style={{ fontSize: `${metaPx}px`, color: palette.primary }}
+            style={{ fontSize: `${typo.metaPt}pt`, color: palette.primary }}
             className="font-semibold text-center whitespace-nowrap"
           >
             {dua.sourceLabel}
@@ -404,7 +377,7 @@ export function PrintCard({ dua, settings }: PrintCardProps) {
               <div className="bg-white p-0.5 rounded border border-neutral-200">
                 <QRCodeSVG
                   value={qrUrl}
-                  size={is4Up ? 32 : is2Up ? 44 : 56}
+                  size={is4Up ? 30 : is2Up ? 42 : 54}
                   fgColor={palette.primary}
                   bgColor="#FFFFFF"
                 />
